@@ -1,0 +1,36 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Optimisation{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="brand">
+        <div class="brand__title">Optimisation logistique numérique</div>
+        <div class="brand__subtitle">Allocation de requêtes — centres & régions</div>
+      </div>
+
+      <nav class="nav">
+        <a class="nav__link {% if request.resolver_match.url_name == 'index' %}is-active{% endif %}" href="{% url 'index' %}">Optimisation</a>
+        <a class="nav__link {% if request.resolver_match.url_name == 'historique' %}is-active{% endif %}" href="{% url 'historique' %}">Historique</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="footer__inner">
+      <span>Projet d’optimisation — Django + PuLP</span>
+    </div>
+  </footer>
+</body>
+</html>

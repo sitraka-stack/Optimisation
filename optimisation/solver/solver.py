@@ -1,120 +1,110 @@
 import pulp
 
-""" def solve_problem(demandes, capacites, couts):
-    
-    regions = ["R1","R2","R3","R4"]
-    centres = ["C1","C2","C3"]
+DEFAULT_ENERGY_PER_REQ = {"C1": 2.0, "C2": 1.5, "C3": 2.5}
 
-    model = pulp.LpProblem("Optimisation", pulp.LpMinimize)
+DEFAULT_LATENCY_MS = {
+    "R1": {"C1": 20, "C2": 30, "C3": 40},
+    "R2": {"C1": 25, "C2": 15, "C3": 35},
+    "R3": {"C1": 30, "C2": 20, "C3": 25},
+    "R4": {"C1": 50, "C2": 30, "C3": 15},
+}
 
-    x = pulp.LpVariable.dicts("x",(centres,regions),lowBound=0)
 
-    # Fonction objectif
-    model += pulp.lpSum(couts[c][r]*x[c][r] for c in centres for r in regions)
-
-    # Contraintes régions
-    for r in regions:
-        model += pulp.lpSum(x[c][r] for c in centres) == demandes[r]
-
-    # Contraintes centres
-    for c in centres:
-        model += pulp.lpSum(x[c][r] for r in regions) <= capacites[c]
-
-    model.solve()
-
-    solution = {}
-    for c in centres:
-        for r in regions:
-            solution[(c,r)] = x[c][r].value()
-
-    cout_total = pulp.value(model.objective)
-
-    return solution, cout_total """
-    
 def solve_problem(demandes, capacites, couts, options=None):
     """
-    demandes: dict {"R1":1200,...}
-    capacites: dict {"C1":1500,...}
-    couts: dict {"C1":{"R1":5,...}, ...}
+    Extensions implémentées:
+      - Panne centre: disable_centres -> load_c == 0
+      - Latence max: x[c,r] = 0 si latency_ms[r][c] > latency_max
+      - Energie globale: sum_c,r energy[c] * x[c,r] <= emax
 
-    options (dict) possible:
-      - disable_centres: list[str] (ex ["C2"])
-      - forbid_pairs: list[tuple[str,str]] (ex [("C3","R4")])
-      - max_share_per_region: float (ex 0.6)
-      - fixed_cost: dict[str, float] (ex {"C1":100,"C2":80,"C3":60})
+    Options (dict):
+      - disable_centres: list[str]                 ex ["C2"]
+      - forbid_pairs: list[tuple[str,str]]         ex [("C3","R4")]
+      - max_share_per_region: float | None         ex 0.6
+
+      - use_latency_max: bool                      ex True
+      - latency_max: float                         ex 35
+      - latency_ms: dict                           ex DEFAULT_LATENCY_MS
+
+      - use_energy: bool                           ex True
+      - emax: float                                ex 8000
+      - energy_per_req: dict                       ex DEFAULT_ENERGY_PER_REQ
     """
     options = options or {}
 
     centres = list(capacites.keys())
     regions = list(demandes.keys())
 
+    # Options existantes
     disable_centres = set(options.get("disable_centres", []))
     forbid_pairs = set(tuple(p) for p in options.get("forbid_pairs", []))
     max_share = options.get("max_share_per_region", None)
-    fixed_cost = options.get("fixed_cost", None)  # dict centre -> coût fixe
+
+    # Latence
+    use_latency_max = bool(options.get("use_latency_max", False))
+    latency_max = float(options.get("latency_max", 35))
+    latency_ms = options.get("latency_ms", None) or DEFAULT_LATENCY_MS
+
+    # Energie
+    use_energy = bool(options.get("use_energy", False))
+    emax = options.get("emax", None)
+    energy_per_req = options.get("energy_per_req", None) or DEFAULT_ENERGY_PER_REQ
 
     # Modèle
     prob = pulp.LpProblem("optimisation_requetes", pulp.LpMinimize)
 
-    # Variables de flux x[c,r] >=0 (entiers si tu veux)
+    # Variables de flux
     x = pulp.LpVariable.dicts("x", (centres, regions), lowBound=0, cat=pulp.LpContinuous)
 
-    # Variables d'activation y[c] binaires si coût fixe
-    if fixed_cost is not None:
-        y = pulp.LpVariable.dicts("y", centres, lowBound=0, upBound=1, cat=pulp.LpBinary)
-    else:
-        y = None
-
     # Objectif
-    transport_cost = pulp.lpSum(couts[c][r] * x[c][r] for c in centres for r in regions)
-    if fixed_cost is not None:
-        activation_cost = pulp.lpSum(float(fixed_cost.get(c, 0)) * y[c] for c in centres)
-        prob += transport_cost + activation_cost
-    else:
-        prob += transport_cost
+    prob += pulp.lpSum(couts[c][r] * x[c][r] for c in centres for r in regions)
 
-    # Contraintes demandes (chaque région entièrement satisfaite)
+    # Contraintes demandes
     for r in regions:
         prob += pulp.lpSum(x[c][r] for c in centres) == demandes[r], f"demande_{r}"
 
-    # Contraintes capacités
+    # Contraintes capacités + panne
     for c in centres:
         load_c = pulp.lpSum(x[c][r] for r in regions)
-
-        # centre indisponible (E4)
         if c in disable_centres:
             prob += load_c == 0, f"disable_{c}"
         else:
             prob += load_c <= capacites[c], f"cap_{c}"
 
-        # lien activation si coût fixe (F3)
-        if y is not None:
-            # si y[c]=0 => load_c=0 ; si y[c]=1 => load_c <= capacite
-            prob += load_c <= capacites[c] * y[c], f"activate_link_{c}"
-
-    # F1 / paires interdites (ex C3-R4)
+    # Paires interdites (optionnel)
     for (c, r) in forbid_pairs:
         if c in centres and r in regions:
             prob += x[c][r] == 0, f"forbid_{c}_{r}"
 
-    # F2 max 60% d'une région par centre
+    # Latence max (35ms)
+    if use_latency_max:
+        for r in regions:
+            for c in centres:
+                if r in latency_ms and c in latency_ms[r]:
+                    if float(latency_ms[r][c]) > latency_max:
+                        prob += x[c][r] == 0, f"latency_forbid_{c}_{r}"
+
+    # Part max par région (optionnel)
     if max_share is not None:
         for r in regions:
             for c in centres:
                 prob += x[c][r] <= float(max_share) * demandes[r], f"share_{c}_{r}"
 
-    # Résolution
-    status = prob.solve(pulp.PULP_CBC_CMD(msg=False))
+    # Energie globale
+    if use_energy:
+        if emax is None:
+            raise ValueError("use_energy=True mais emax n'est pas fourni.")
+        prob += (
+            pulp.lpSum(float(energy_per_req[c]) * x[c][r] for c in centres for r in regions)
+            <= float(emax),
+            "energy_max",
+        )
 
+    # Solve
+    status = prob.solve(pulp.PULP_CBC_CMD(msg=False))
     if pulp.LpStatus[status] != "Optimal":
-        # Tu peux renvoyer erreurs + None
         raise ValueError(f"Pas de solution optimale: {pulp.LpStatus[status]}")
 
-    # Sorties
-    solution = {}
-    for c in centres:
-        for r in regions:
-            solution[(c, r)] = float(pulp.value(x[c][r]))
-
+    solution = {(c, r): float(pulp.value(x[c][r])) for c in centres for r in regions}
     cout_total = float(pulp.value(prob.objective))
     return solution, cout_total

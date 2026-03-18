@@ -133,12 +133,14 @@ def _make_scenarios(base_data):
 
     s5 = deepcopy(base)
     scenarios.append({
-        "name": "E5: Contrainte métier + contraintes F",
+        "name": "E5: Energie + Latence (35ms)",
         **s5,
         "options": {
-            "forbid_pairs": [("C3", "R4")],
-            "max_share_per_region": 0.6,
-            "fixed_cost": {"C1": 100, "C2": 80, "C3": 60},
+            "use_latency_max": True,
+            "latency_max": 35,
+
+            "use_energy": True,
+            "emax": 8000,  # ajuste si besoin (voir notes ci-dessous)
         },
     })
 

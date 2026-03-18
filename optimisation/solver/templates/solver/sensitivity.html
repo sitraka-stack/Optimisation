@@ -1,52 +1,56 @@
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Sensibilité</title>
-  <style>
-    table { border-collapse: collapse; width: 95%; }
-    th, td { border: 1px solid #000; padding: 8px; text-align: center; }
-    .err { background: #fee2e2; }
-    td.comment { text-align: left; }
-  </style>
-</head>
-<body>
-  <h2>Analyse de sensibilité — base: {{ scenario.name }}</h2>
+{% extends "solver/_layout.html" %}
 
-  <table>
-    <tr>
-      <th>Scénario</th>
-      <th>Statut</th>
-      <th>Coût</th>
-      <th>Δ vs initial</th>
-      <th>Centres saturés</th>
-      <th>Interprétation</th>
-    </tr>
+{% block title %}Analyse de sensibilité{% endblock %}
 
-    {% for r in results %}
-    <tr class="{% if not r.ok %}err{% endif %}">
-      <td>{{ r.name }}</td>
-      <td>{% if r.ok %}OK{% else %}Erreur{% endif %}</td>
+{% block content %}
+<h2>Analyse de sensibilité</h2>
 
-      <td>{% if r.cost is not None %}{{ r.cost }}{% else %}-{% endif %}</td>
+<div class="card">
+  <div class="card__head">
+    <div class="card__title">Scénario de base : {{ scenario.name }}</div>
+    <div class="card__hint">Comparaison des variantes (coût, écarts, saturation, interprétation).</div>
+  </div>
 
-      <td>
-        {% for c in comparisons %}
-          {% if c.name == r.name %}
-            {% if c.delta_cost is not None %}{{ c.delta_cost }}{% else %}-{% endif %}
-          {% endif %}
+  <div class="card__body">
+    <div class="table-wrap">
+      <table>
+        <tr>
+          <th>Scénario</th>
+          <th>Statut</th>
+          <th>Coût</th>
+          <th>Δ vs initial</th>
+          <th>Centres saturés</th>
+          <th style="text-align:left;">Interprétation</th>
+        </tr>
+
+        {% for r in results %}
+        <tr class="{% if not r.ok %}row-danger{% endif %}">
+          <td><strong>{{ r.name }}</strong></td>
+          <td>
+            {% if r.ok %}
+              <span class="badge badge-ok">OK</span>
+            {% else %}
+              <span class="badge badge-err">Erreur</span>
+            {% endif %}
+          </td>
+          <td>{% if r.cost is not None %}{{ r.cost }}{% else %}-{% endif %}</td>
+          <td>
+            {% for c in comparisons %}
+              {% if c.name == r.name %}
+                {% if c.delta_cost is not None %}{{ c.delta_cost }}{% else %}-{% endif %}
+              {% endif %}
+            {% endfor %}
+          </td>
+          <td>{% if r.centres_satures %}{{ r.centres_satures|join:", " }}{% else %}-{% endif %}</td>
+          <td style="text-align:left; white-space: normal;">{{ r.commentaire }}</td>
+        </tr>
         {% endfor %}
-      </td>
+      </table>
+    </div>
 
-      <td>{% if r.centres_satures %}{{ r.centres_satures|join:", " }}{% else %}-{% endif %}</td>
-
-      <td class="comment">
-        {{ r.commentaire }}
-      </td>
-    </tr>
-    {% endfor %}
-  </table>
-
-  <p><a href="{% url 'index' %}">Retour</a></p>
-</body>
-</html>
+    <div class="actions" style="margin-top: 12px;">
+      <a class="btn btn-soft" href="{% url 'index' %}">Retour</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

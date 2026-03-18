@@ -1,47 +1,56 @@
-{% load static %}
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Historique</title>
-  <link rel="stylesheet" href="{% static 'solver/css/style.css' %}">
-</head>
-<body>
-  <h2>Historique des calculs (50 derniers)</h2>
+{% extends "solver/_layout.html" %}
 
-  <table>
-    <tr>
-      <th>ID</th>
-      <th>Date</th>
-      <th>Statut</th>
-      <th>Coût</th>
-      <th>Centres saturés</th>
-      <th>PDF</th>
-    </tr>
-    {% for run in runs %}
-    <tr class="{% if run.errors %}sature{% endif %}">
-      <td>{{ run.id }}</td>
-      <td>{{ run.created_at }}</td>
-      <td>{% if run.errors %}Erreur{% else %}OK{% endif %}</td>
-      <td>{% if run.cout_total %}{{ run.cout_total }}{% else %}-{% endif %}</td>
-      <td>
-        {% if run.centres_satures %}
-          {{ run.centres_satures|join:", " }}
-        {% else %}
-          -
-        {% endif %}
-      </td>
-      <td>
-        {% if not run.errors %}
-          <a href="{% url 'export_pdf_run' run.id %}">Télécharger</a>
-        {% else %}
-          -
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-  </table>
+{% block title %}Historique{% endblock %}
 
-  <p><a href="{% url 'index' %}">Retour</a></p>
-</body>
-</html>
+{% block content %}
+<h2>Historique des calculs</h2>
+
+<div class="card">
+  <div class="card__head">
+    <div class="card__title">50 derniers runs</div>
+    <div class="card__hint">Télécharge un PDF uniquement si le run est OK.</div>
+  </div>
+
+  <div class="card__body">
+    <div class="table-wrap">
+      <table>
+        <tr>
+          <th>ID</th>
+          <th>Date</th>
+          <th>Statut</th>
+          <th>Coût</th>
+          <th>Centres saturés</th>
+          <th>PDF</th>
+        </tr>
+
+        {% for run in runs %}
+        <tr class="{% if run.errors %}row-danger{% endif %}">
+          <td>{{ run.id }}</td>
+          <td>{{ run.created_at }}</td>
+          <td>
+            {% if run.errors %}
+              <span class="badge badge-err">Erreur</span>
+            {% else %}
+              <span class="badge badge-ok">OK</span>
+            {% endif %}
+          </td>
+          <td>{% if run.cout_total %}{{ run.cout_total }}{% else %}-{% endif %}</td>
+          <td>{% if run.centres_satures %}{{ run.centres_satures|join:", " }}{% else %}-{% endif %}</td>
+          <td>
+            {% if not run.errors %}
+              <a href="{% url 'export_pdf_run' run.id %}">Télécharger</a>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="actions" style="margin-top: 12px;">
+      <a class="btn btn-soft" href="{% url 'index' %}">Retour</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
