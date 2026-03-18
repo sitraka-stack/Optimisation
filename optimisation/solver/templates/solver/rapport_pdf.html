@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Rapport d'optimisation</title>
+  <style>
+    @page { size: A4; margin: 18mm; }
+    body { font-family: Arial, sans-serif; font-size: 12px; color: #111; }
+    h1 { font-size: 18px; margin: 0 0 6px 0; }
+    .meta { color: #444; margin-bottom: 14px; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin: 10px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    th, td { border: 1px solid #ccc; padding: 6px; text-align: center; }
+    th { background: #f2f4f8; }
+    .sature { background: #ffe1e1; }
+    .ok { color: #0f766e; font-weight: 700; }
+    .err { color: #b91c1c; font-weight: 700; }
+    .small { font-size: 11px; color: #555; }
+  </style>
+</head>
+<body>
+  <h1>Rapport d’optimisation des requêtes</h1>
+  <div class="meta small">
+    Run #{{ run.id }} — Généré le {{ generated_at }}<br>
+    {% if run.scenario %}Scénario: {{ run.scenario.name }}{% endif %}
+  </div>
+
+  {% if run.errors %}
+    <div class="box">
+      <div class="err">Calcul en erreur</div>
+      <ul>
+        {% for e in run.errors %}
+          <li>{{ e }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <div class="box">
+      <div>Coût total: <strong>{{ run.cout_total }}</strong></div>
+      <div>Centres saturés:
+        {% if run.centres_satures %}
+          <strong>{{ run.centres_satures|join:", " }}</strong>
+        {% else %}
+          <span class="ok">Aucun</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="box">
+      <strong>Entrées</strong><br>
+      <div class="small">Demandes: {{ run.demandes }}</div>
+      <div class="small">Capacités: {{ run.capacites }}</div>
+    </div>
+
+    <div class="box">
+      <strong>Solution (quantités par centre et région)</strong>
+      <table>
+        <tr>
+          <th>Centre \ Région</th>
+          {% for r in REGIONS %}<th>{{ r }}</th>{% endfor %}
+        </tr>
+        {% for c in CENTRES %}
+        <tr class="{% if c in run.centres_satures %}sature{% endif %}">
+          <td><strong>{{ c }}</strong></td>
+          {% for r in REGIONS %}
+            <td>{{ run.solution|get_item:c|get_item:r }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+  {% endif %}
+</body>
+</html>

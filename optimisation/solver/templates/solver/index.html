@@ -1,0 +1,128 @@
+{% load dict_extras %}
+<!DOCTYPE html>
+<html>
+<head>
+  {% load static %}
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <title>Optimisation des requêtes</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        table { border-collapse: collapse; width: 60%; }
+        th, td { border: 1px solid #000; padding: 8px; text-align: center; }
+        .sature { background-color: #ff6666; }
+    </style>
+    
+</head>
+<body>
+<h2>Optimisation des requêtes</h2>
+
+<form method="post">
+{% csrf_token %}
+
+<h3>Demandes</h3>
+R1 <input type="number" name="r1" value="{{ form.r1 }}" min="0" max="1200" required><br>
+R2 <input type="number" name="r2" value="{{ form.r2 }}" min="0" max="900" required><br>
+R3 <input type="number" name="r3" value="{{ form.r3 }}" min="0" max="700" required><br>
+R4 <input type="number" name="r4" value="{{ form.r4 }}" min="0" max="600" required><br>
+
+
+
+<h3>Capacités</h3>
+C1 <input type="number" name="c1" value="{{ form.c1 }}" min="0" max="1500" required><br>
+C2 <input type="number" name="c2" value="{{ form.c2 }}" min="0" max="1200" required><br>
+C3 <input type="number" name="c3" value="{{ form.c3 }}" min="0" max="1000" required><br>
+
+<br>
+<button type="submit" name="action" value="calculer">Calculer</button>
+<button type="submit" name="export_csv">Exporter CSV</button>
+<button type="submit" name="export_pdf" >Exporter PDF</button>
+
+<h3>Scénarios</h3>
+
+<!-- Charger un scénario existant -->
+<label for="scenario_id">Charger :</label>
+<select name="scenario_id" id="scenario_id">
+  <option value="">-- choisir un scénario --</option>
+  {% for s in scenarios %}
+    <option value="{{ s.id }}"
+      {% if selected_scenario and s.id == selected_scenario.id %}selected{% endif %}>
+      {{ s.name }}
+    </option>
+  {% endfor %}
+</select>
+<button type="submit" name="action" value="charger">Charger</button>
+
+{% if selected_scenario %}
+  <p>
+    <a href="{% url 'sensitivity' selected_scenario.id %}">Analyse de sensibilité</a>
+  </p>
+{% endif %}
+
+
+<br><br>
+
+<!-- Sauvegarder le scénario actuel -->
+<label for="scenario_name">Nom du scénario :</label>
+<input type="text" name="scenario_name" id="scenario_name" placeholder="ex: Scénario 1">
+<button type="submit" name="action" value="sauvegarder">Sauvegarder</button>
+
+<hr>
+</form>
+{% if errors %}
+  <div style="margin:12px 0; padding:12px; border:1px solid #ef4444; background:#fee2e2; border-radius:10px;">
+    <strong>Erreurs :</strong>
+    <ul style="margin:8px 0 0 18px;">
+      {% for e in errors %}
+        <li>{{ e }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+{% if solution %}
+<h3>Coût total : {{ cout }}</h3>
+
+<h3>Tableau des résultats</h3>
+<table>
+<tr>
+    <th>Centre\Région</th>
+    {% for r in regions_list %}<th>{{ r }}</th>{% endfor %}
+</tr>
+
+{% for c in centres_list %}
+<tr {% if c in centres_satures %}class="sature"{% endif %}>
+    <td>{{ c }}</td>
+    {% for r in regions_list %}
+      <td>{{ solution|get_item:c|get_item:r }}</td>
+    {% endfor %}
+</tr>
+{% endfor %}
+</table>
+
+
+<h3>Graphique automatique</h3>
+<canvas id="graph" width="600" height="400"></canvas>
+<script>
+const ctx = document.getElementById('graph').getContext('2d');
+const data = {
+  labels: [{% for r in regions_list %}'{{ r }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+  datasets: [
+    {% for c in centres_list %}
+    {
+      label: '{{ c }}',
+      data: [
+        {% for r in regions_list %}
+          {{ solution|get_item:c|get_item:r }}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+      ],
+      backgroundColor: '{% if c in centres_satures %}#ff6666{% else %}#66b3ff{% endif %}'
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ]
+};
+new Chart(ctx, { type:'bar', data:data, options:{ responsive:true } });
+</script>
+{% endif %}
+<a href="{% url 'historique' %}">Voir l’historique</a>
+</body>
+</html>

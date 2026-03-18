@@ -1,0 +1,47 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Historique</title>
+  <link rel="stylesheet" href="{% static 'solver/css/style.css' %}">
+</head>
+<body>
+  <h2>Historique des calculs (50 derniers)</h2>
+
+  <table>
+    <tr>
+      <th>ID</th>
+      <th>Date</th>
+      <th>Statut</th>
+      <th>Coût</th>
+      <th>Centres saturés</th>
+      <th>PDF</th>
+    </tr>
+    {% for run in runs %}
+    <tr class="{% if run.errors %}sature{% endif %}">
+      <td>{{ run.id }}</td>
+      <td>{{ run.created_at }}</td>
+      <td>{% if run.errors %}Erreur{% else %}OK{% endif %}</td>
+      <td>{% if run.cout_total %}{{ run.cout_total }}{% else %}-{% endif %}</td>
+      <td>
+        {% if run.centres_satures %}
+          {{ run.centres_satures|join:", " }}
+        {% else %}
+          -
+        {% endif %}
+      </td>
+      <td>
+        {% if not run.errors %}
+          <a href="{% url 'export_pdf_run' run.id %}">Télécharger</a>
+        {% else %}
+          -
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <p><a href="{% url 'index' %}">Retour</a></p>
+</body>
+</html>
